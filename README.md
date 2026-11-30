@@ -150,4 +150,5 @@ Keputusan yang menunggu
 [ ] Apakah "Tambah konten" masuk versi 1?
 [ ] Bulan baru: tab baru tiap bulan, atau lanjut di tab yang sama?
 [x] Dasbor versi 1: hanya Sheet1 (TikTok), atau tab YouTube juga?
-Keputusan 30 November: ada tiga halaman (TikTok, YouTube, Instagram). Yang belum dijawab sementara memakai usulan berikut dan bisa diubah: alamat tracker.kazokugames.my.id di VPS, satu akun bersama, Tambah konten masuk versi 1, dan bulan baru lanjut di tab yang sama.
+Keputusan 30 November: ada tiga halaman (TikTok, YouTube, Instagram). Yang belum dijawab sementara memakai usulan berikut dan bisa diubah: alamat tracker.kazokugames.my.id di VPS, satu akun bersama, Tambah konten masuk versi 1, dan bulan baru lanjut di tab yang sama.#   t r a c k e r  
+ 
