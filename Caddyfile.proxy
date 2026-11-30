@@ -1,0 +1,21 @@
+:80 {
+  encode zstd gzip
+  root * /srv
+  file_server
+
+  # Halaman memanggil /tracker/... di origin yang sama.
+  handle /tracker/* {
+    rewrite * /webhook{uri}
+    reverse_proxy n8n-n8n-1:5678
+  }
+
+  @config path /config.js
+  header @config Cache-Control "no-store"
+
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+    X-Frame-Options DENY
+    Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  }
+}

@@ -1,0 +1,21 @@
+# Dipakai bila port 80/443 sudah dipegang proxy lain (kazoku-proxy / Cloudflare Tunnel).
+# Tidak membuka port host. Caddy hanya HTTP di jaringan internal.
+services:
+  caddy:
+    image: caddy:2
+    container_name: tracker-caddy
+    restart: unless-stopped
+    expose:
+      - "80"
+    volumes:
+      - ./Caddyfile.proxy:/etc/caddy/Caddyfile:ro
+      - ./public:/srv:ro
+    networks:
+      - kazoku-net
+      - n8n_default
+
+networks:
+  kazoku-net:
+    external: true
+  n8n_default:
+    external: true

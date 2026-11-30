@@ -124,6 +124,23 @@ Catatan:
 - Jangan buka port 5678 ke internet.
 - Batasi percobaan login di Caddy/Cloudflare atau firewall VPS; n8n tidak membatasi.
 
+### A2. VPS sudah punya proxy (port 80/443 terpakai)
+
+Kalau port 80/443 sudah dipegang nginx/Traefik/panel (mis. `kazoku-proxy`), jangan jalankan compose utama. Pakai compose khusus:
+
+```bash
+cd /opt/tracker
+docker compose -f docker-compose.yml down
+docker compose -f docker-compose.proxy.yml up -d
+```
+
+Container `tracker-caddy` hanya listen di jaringan internal (`kazoku-net` dan `n8n_default`), tanpa port host. Lalu pilih salah satu:
+
+1. **Cloudflare Tunnel** (tidak menyentuh proxy): tambahkan Public Hostname `tracker.kazokugames.my.id` → `http://tracker-caddy:80` di tunnel yang sudah dipakai `n8n-cloudflared-1`.
+2. **kazoku-proxy**: tambahkan server block yang meneruskan seluruh request ke `http://tracker-caddy:80`, lalu reload nginx.
+
+`config.js` tetap kosong. Caddy meneruskan `/tracker/` ke container `n8n-n8n-1:5678`.
+
 ### B. Cloudflare Pages
 
 1. Isi `public/config.js`:
