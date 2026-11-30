@@ -1,0 +1,5 @@
+node_modules/
+tracker-web.zip
+.env
+.DS_Store
+Thumbs.db

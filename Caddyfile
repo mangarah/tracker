@@ -1,0 +1,22 @@
+tracker.kazokugames.my.id {
+  encode zstd gzip
+  root * /srv
+  file_server
+
+  # Halaman memanggil /tracker/... (same-origin), diteruskan ke webhook n8n.
+  handle /tracker/* {
+    rewrite * /webhook{uri}
+    reverse_proxy n8n:5678
+  }
+
+  # config.js jangan di-cache supaya perubahan alamat API langsung terpakai.
+  @config path /config.js
+  header @config Cache-Control "no-store"
+
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+    X-Frame-Options DENY
+    Permissions-Policy "geolocation=(), microphone=(), camera=()"
+  }
+}

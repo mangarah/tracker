@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracker Konten — Kazoku Games</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <div id="login" class="login" hidden>
+    <form id="login-form" class="login-card">
+      <div class="brand big">Kazoku <span>Tracker</span></div>
+      <p class="hint">Masuk untuk melihat dan mengisi link konten.</p>
+      <label>Nama pengguna
+        <input id="login-user" autocomplete="username" required>
+      </label>
+      <label>Kata sandi
+        <input id="login-pass" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Masuk</button>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">Kazoku <span>Tracker</span></div>
+      <nav class="platforms" id="platforms" aria-label="Platform">
+        <button data-platform="tiktok" class="active">TikTok</button>
+        <button data-platform="youtube">YouTube</button>
+        <button data-platform="instagram">Instagram</button>
+      </nav>
+      <nav class="tabs" aria-label="Bagian">
+        <button data-view="dasbor" class="active">Dasbor</button>
+        <button data-view="perlu">Perlu link</button>
+        <button data-view="semua">Semua konten</button>
+        <button data-view="bot">Status bot</button>
+      </nav>
+      <div class="actions">
+        <button id="add-btn" class="ghost">+ Konten</button>
+        <button id="refresh-btn" class="ghost" aria-label="Muat ulang">↻</button>
+        <button id="logout-btn" class="ghost">Keluar</button>
+      </div>
+    </header>
+
+    <main>
+      <p id="tab-error" class="error" role="alert" hidden></p>
+
+      <section data-view="dasbor">
+        <div class="section-head">
+          <h1>Dasbor</h1>
+          <p id="updated" class="hint"></p>
+        </div>
+        <div class="stats">
+          <article class="stat"><span>Total konten</span><strong id="stat-total">–</strong></article>
+          <article class="stat"><span>Views 7 hari</span><strong id="stat-views">–</strong></article>
+          <article class="stat"><span>ER rata-rata</span><strong id="stat-er">–</strong></article>
+          <article class="stat"><span>Perlu link</span><strong id="stat-need">–</strong></article>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <h2>Views 7 hari per konten</h2>
+            <div id="chart" class="chart"></div>
+          </article>
+          <article class="card">
+            <h2>3 konten terbaik</h2>
+            <ol id="top3" class="top3"></ol>
+          </article>
+        </div>
+        <article class="card">
+          <h2>Rata-rata per pilar</h2>
+          <div id="pilar-table" class="table-wrap"></div>
+        </article>
+      </section>
+
+      <section data-view="perlu" hidden>
+        <div class="section-head">
+          <div>
+            <h1>Perlu link</h1>
+            <p class="hint">Batas = tanggal upload + 8 hari. Yang paling mendesak di atas.</p>
+          </div>
+          <button id="need-paste" class="primary">Tempel link</button>
+        </div>
+        <div id="need-list" class="need-list"></div>
+      </section>
+
+      <section data-view="semua" hidden>
+        <div class="section-head">
+          <h1>Semua konten</h1>
+          <label class="filter">Status
+            <select id="filter-status">
+              <option value="all">Semua</option>
+              <option value="linked">Sudah ada link</option>
+              <option value="unlinked">Belum ada link</option>
+              <option value="error">Bercatatan error</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Judul</th>
+                <th>Pilar</th>
+                <th class="num">6 jam</th>
+                <th class="num">24 jam</th>
+                <th class="num">7 hari</th>
+                <th class="num">Live</th>
+                <th>Link</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="content-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section data-view="bot" hidden>
+        <div class="section-head">
+          <h1>Status bot</h1>
+          <button id="bot-refresh" class="ghost">Muat ulang</button>
+        </div>
+        <div class="stats">
+          <article class="stat"><span>Data Live terakhir</span><strong id="bot-live">–</strong></article>
+          <article class="stat"><span>Halaman dimuat</span><strong id="bot-updated">–</strong></article>
+        </div>
+        <article class="card">
+          <h2>Baris bercatatan error</h2>
+          <div id="bot-errors"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="link-dialog">
+    <form id="link-form">
+      <h2>Tempel link</h2>
+      <p class="hint">Platform: <strong id="link-platform">TikTok</strong>. Konten diambil dari tab ini.</p>
+      <label>Konten
+        <select id="link-no" required></select>
+      </label>
+      <p id="link-existing" class="hint"></p>
+      <label>Link
+        <input id="link-url" type="url" inputmode="url" placeholder="https://..." required>
+      </label>
+      <p id="link-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="link-cancel" class="ghost">Batal</button>
+        <button type="submit" class="primary">Simpan link</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="content-dialog">
+    <form id="content-form">
+      <h2>Tambah konten</h2>
+      <p class="hint">Platform: <strong id="content-platform">TikTok</strong></p>
+      <label>Judul
+        <input id="content-judul" maxlength="150" required>
+      </label>
+      <label>Pilar
+        <input id="content-pilar" maxlength="50" list="pilar-list" required>
+        <datalist id="pilar-list"></datalist>
+      </label>
+      <label>Tanggal upload
+        <input id="content-tanggal" type="date" required>
+      </label>
+      <p class="hint">Konten masuk ke baris No kosong berikutnya. Kolom angka tetap milik bot.</p>
+      <p id="content-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="content-cancel" class="ghost">Batal</button>
+        <button type="submit" class="primary">Simpan konten</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

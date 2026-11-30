@@ -1,0 +1,291 @@
+{
+  "name": "Tracker API",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "tracker/data",
+        "authentication": "basicAuth",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "https://tracker.kazokugames.my.id"
+        }
+      },
+      "id": "minta-data",
+      "name": "Minta Data",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "tracker-data"
+    },
+    {
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/14Hdmf2Mbp2E9vFRB28AJVdyCZ0gXoKbQeYwzoeOwO2E/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&ranges='Sheet1'!A1%3AAN200&ranges='YouTube'!A1%3AAN200&ranges='Instagram'!A1%3AAN200",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "baca-sheet",
+      "name": "Baca Sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bagian bersama API baca dan simpan. Saat build, isi file ini digabung di atas kode node.\nconst PLATFORM = { tiktok: 'Sheet1', youtube: 'YouTube', instagram: 'Instagram' }; // platform -> nama tab\nconst col = letter => [...letter].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;\nconst text = v => String(v ?? '').trim();\n// Angka yang diketik sebagai teks memakai titik sebagai pemisah ribuan. Selain itu dianggap kosong.\nconst num = v => typeof v === 'number' ? v\n  : /^(\\d+|\\d{1,3}(\\.\\d{3})+)$/.test(text(v)) ? Number(text(v).replace(/\\./g, '')) : null;\n\nconst DAY = 86400e3;\nconst SERIAL_NOL = Date.UTC(1899, 11, 30); // awal nomor seri tanggal Google Sheets\n\n// Judul baris 8 dicek dulu: kalau kolom sheet digeser, lebih baik gagal daripada salah baca atau salah tulis.\nconst HEADER = { A: 'No', B: 'Judul / Topik Konten', C: 'Pilar / Format', D: 'Tanggal Upload',\n  F: 'Views', N: 'Views', Y: 'Link Konten', Z: 'Catatan Bot', AA: 'Views', AH: 'Views', AN: 'Diperbarui (WIB)' };\nfunction judulBergeser(rows) {\n  const salah = Object.entries(HEADER).find(([letter, title]) => text(rows[7]?.[col(letter)]) !== title);\n  return salah ? `Susunan sheet berubah: kolom ${salah[0]} baris 8 seharusnya \"${salah[1]}\"` : null;\n}\n\n// API baca: mengubah isi tiga tab menjadi data untuk halaman tracker. Tidak menulis apa pun.\nconst ranges = $input.first().json.valueRanges; // urutan sama dengan PLATFORM\nif (!ranges) throw new Error('Sheet tidak terbaca');\n\nconst MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5, jul: 6, agu: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11 };\nconst iso = ms => new Date(ms).toISOString().slice(0, 10);\nfunction date(v) {\n  if (typeof v === 'number') return iso(SERIAL_NOL + Math.floor(v) * DAY);\n  const [, d, m, y] = text(v).match(/^(\\d{1,2}) ([A-Za-z]{3}) (\\d{4})$/) || [];\n  const month = MONTHS[m?.toLowerCase()];\n  if (month === undefined) return null;\n  const ms = Date.UTC(Number(y), month, Number(d));\n  return new Date(ms).getUTCDate() === Number(d) ? iso(ms) : null; // \"31 Nov\" ditolak\n}\n\nconst FIELDS = ['views', 'likes', 'komentar', 'share', 'saves', 'followers'];\nfunction snapshot(r, first) {\n  const values = FIELDS.map((_, i) => num(r[col(first) + i]));\n  return values.every(v => v === null) ? null : Object.fromEntries(FIELDS.map((f, i) => [f, values[i]]));\n}\n\nfunction bacaKonten(rows) {\n  return rows.slice(8)\n    .filter(r => num(r[col('A')]) !== null && (text(r[col('B')]) || text(r[col('Y')])))\n    .map(r => {\n      const tanggal = date(r[col('D')]);\n      const live = snapshot(r, 'AH');\n      return {\n        no: num(r[col('A')]),\n        judul: text(r[col('B')]),\n        pilar: text(r[col('C')]),\n        tanggal,\n        batasLink: tanggal && iso(Date.parse(tanggal) + 8 * DAY), // jendela 7 hari berakhir 192 jam setelah upload\n        link: text(r[col('Y')]),\n        catatan: text(r[col('Z')]),\n        followersAwal: num(r[col('E')]),\n        j6: snapshot(r, 'AA'),\n        j24: snapshot(r, 'F'),\n        h7: snapshot(r, 'N'),\n        live: live && { ...live, diperbarui: text(r[col('AN')]) },\n      };\n    });\n}\n\nconst platform = Object.fromEntries(Object.keys(PLATFORM).map((nama, i) => {\n  const rows = ranges[i]?.values || [];\n  const error = judulBergeser(rows);\n  return [nama, error ? { konten: [], error } : { konten: bacaKonten(rows) }];\n}));\n\nreturn [{ json: { diambil: new Date().toISOString(), platform } }];\n"
+      },
+      "id": "susun-data",
+      "name": "Susun Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tracker/simpan",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://tracker.kazokugames.my.id"
+        }
+      },
+      "id": "minta-simpan",
+      "name": "Minta Simpan",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "tracker-simpan"
+    },
+    {
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/14Hdmf2Mbp2E9vFRB28AJVdyCZ0gXoKbQeYwzoeOwO2E/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&ranges='Sheet1'!A1%3AAN200&ranges='YouTube'!A1%3AAN200&ranges='Instagram'!A1%3AAN200",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "baca-sheet-simpan",
+      "name": "Baca Sheet Simpan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Bagian bersama API baca dan simpan. Saat build, isi file ini digabung di atas kode node.\nconst PLATFORM = { tiktok: 'Sheet1', youtube: 'YouTube', instagram: 'Instagram' }; // platform -> nama tab\nconst col = letter => [...letter].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;\nconst text = v => String(v ?? '').trim();\n// Angka yang diketik sebagai teks memakai titik sebagai pemisah ribuan. Selain itu dianggap kosong.\nconst num = v => typeof v === 'number' ? v\n  : /^(\\d+|\\d{1,3}(\\.\\d{3})+)$/.test(text(v)) ? Number(text(v).replace(/\\./g, '')) : null;\n\nconst DAY = 86400e3;\nconst SERIAL_NOL = Date.UTC(1899, 11, 30); // awal nomor seri tanggal Google Sheets\n\n// Judul baris 8 dicek dulu: kalau kolom sheet digeser, lebih baik gagal daripada salah baca atau salah tulis.\nconst HEADER = { A: 'No', B: 'Judul / Topik Konten', C: 'Pilar / Format', D: 'Tanggal Upload',\n  F: 'Views', N: 'Views', Y: 'Link Konten', Z: 'Catatan Bot', AA: 'Views', AH: 'Views', AN: 'Diperbarui (WIB)' };\nfunction judulBergeser(rows) {\n  const salah = Object.entries(HEADER).find(([letter, title]) => text(rows[7]?.[col(letter)]) !== title);\n  return salah ? `Susunan sheet berubah: kolom ${salah[0]} baris 8 seharusnya \"${salah[1]}\"` : null;\n}\n\n// API simpan: memeriksa permintaan, lalu menentukan sel yang boleh ditulis.\n// Hanya kolom B:D (konten baru) dan Y (link). Kolom angka milik bot.\nconst { body: req, headers } = $('Minta Simpan').first().json;\nconst ranges = $input.first().json.valueRanges; // urutan sama dengan PLATFORM\n\nconst jawab = (status, body, data = []) => [{ json: { status, body: { ok: status === 200, ...body }, data } }];\nconst tolak = (status, pesan, extra) => jawab(status, { pesan, ...extra });\n\n// ID konten dari link, atau null bila link bukan konten platform itu. Bentuknya mengikuti yang dibaca bot.\nfunction idKonten(platform, link) {\n  if (link.length > 500 || /[\\u0000- \\u007f]/.test(link)) return null;\n  const [, hostAsli, path, query = ''] = link.match(/^https:\\/\\/([a-z0-9.-]+)(\\/[^?#]*)(\\?[^#]*)?(?:#.*)?$/i) || [];\n  if (!hostAsli) return null;\n  const host = hostAsli.toLowerCase();\n  const cocok = re => path.match(re)?.[1] ?? null;\n  if (platform === 'tiktok') {\n    if (host === 'vt.tiktok.com' || host === 'vm.tiktok.com') return cocok(/^\\/([\\w-]+)\\/?$/);\n    if (!/^((www|m)\\.)?tiktok\\.com$/.test(host)) return null;\n    return cocok(/^\\/@[\\w.-]+\\/(?:video|photo)\\/(\\d+)\\/?$/) ?? (host === 'm.tiktok.com' ? null : cocok(/^\\/t\\/([\\w-]+)\\/?$/));\n  }\n  if (platform === 'youtube') {\n    if (host === 'youtu.be') return cocok(/^\\/([\\w-]{11})\\/?$/);\n    if (!/^((www|m)\\.)?youtube\\.com$/.test(host)) return null;\n    if (path === '/watch') return query.match(/[?&]v=([\\w-]{11})(?=&|$)/)?.[1] ?? null;\n    return cocok(/^\\/(?:shorts|live|embed)\\/([\\w-]{11})\\/?$/);\n  }\n  if (!/^(www\\.)?instagram\\.com$/.test(host)) return null;\n  return cocok(/^(?:\\/[\\w.]+)?\\/(?:p|reel|reels|tv)\\/([\\w-]+)\\/?$/);\n}\n\nconst bersih = v => typeof v === 'string' ? v.replace(/[\\s\\u0000-\\u001f\\u007f]+/g, ' ').trim() : '';\nconst sel = (r, letter) => text(r[col(letter)]);\n// Kolom E, F:K, N:S, AA:AF, AH:AM berisi angka milik bot.\nconst adaAngka = r => [['E', 1], ['F', 6], ['N', 6], ['AA', 6], ['AH', 6]]\n  .some(([awal, n]) => Array.from({ length: n }, (_, i) => text(r[col(awal) + i])).some(Boolean));\n\nfunction proses() {\n  // Situs lain tidak bisa mengirim JSON ke sini tanpa lolos CORS (perlindungan CSRF).\n  if (!/^application\\/json\\s*(;|$)/i.test(headers?.['content-type'] || '')) return tolak(415, 'Permintaan harus berupa JSON');\n  if (!req || typeof req !== 'object' || Array.isArray(req)) return tolak(400, 'Permintaan tidak valid');\n  if (req.aksi !== 'link' && req.aksi !== 'konten') return tolak(400, 'Aksi tidak dikenal');\n  if (!Object.keys(PLATFORM).includes(req.platform)) return tolak(400, 'Platform tidak dikenal');\n  const rows = ranges?.[Object.keys(PLATFORM).indexOf(req.platform)]?.values || [];\n  const geser = judulBergeser(rows);\n  if (geser) return tolak(500, geser);\n\n  const tab = `'${PLATFORM[req.platform]}'`;\n  // Baris konten: punya nomor di kolom A. n = nomor baris di sheet.\n  const baris = rows.map((r, i) => ({ r, n: i + 1, no: num(r[col('A')]) })).slice(8).filter(b => b.no !== null);\n\n  if (req.aksi === 'konten') {\n    const judul = bersih(req.judul), pilar = bersih(req.pilar), tanggal = req.tanggal;\n    if (!judul || judul.length > 150) return tolak(400, 'Judul wajib diisi, paling panjang 150 huruf');\n    if (!pilar || pilar.length > 50) return tolak(400, 'Pilar wajib diisi, paling panjang 50 huruf');\n    const ms = typeof tanggal === 'string' && /^20[2-9]\\d-\\d\\d-\\d\\d$/.test(tanggal) ? Date.parse(tanggal) : NaN;\n    if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== tanggal) return tolak(400, 'Tanggal upload tidak valid');\n    const terisi = baris.map(b => ['B', 'C', 'D', 'Y'].some(l => sel(b.r, l))).lastIndexOf(true);\n    const baru = baris[terisi + 1];\n    if (!baru) return tolak(409, 'Nomor di tab ini sudah habis');\n    return jawab(200, { no: baru.no, pesan: `Konten No ${baru.no} ditambahkan` },\n      [{ range: `${tab}!B${baru.n}:D${baru.n}`, values: [[judul, pilar, (ms - SERIAL_NOL) / DAY]] }]);\n  }\n\n  if (!Number.isInteger(req.no) || req.no < 1) return tolak(400, 'Nomor konten tidak valid');\n  const link = typeof req.link === 'string' ? req.link.trim() : '';\n  const id = idKonten(req.platform, link);\n  if (!id) return tolak(400, 'Link tidak dikenali. Pakai link video atau postingan dari platform ini, bukan link profil');\n  const target = baris.find(b => b.no === req.no && (sel(b.r, 'B') || sel(b.r, 'Y')));\n  if (!target) return tolak(404, `Konten No ${req.no} belum ada. Tambahkan kontennya dulu`);\n  const lama = sel(target.r, 'Y');\n  if (lama === link) return jawab(200, { no: req.no, pesan: 'Link ini sudah tersimpan' });\n  const kembar = baris.find(b => b !== target && sel(b.r, 'Y') && (idKonten(req.platform, sel(b.r, 'Y')) ?? sel(b.r, 'Y')) === id);\n  if (kembar) return tolak(409, `Link ini sudah dipakai di No ${kembar.no}`);\n  // linkLama harus sama dengan isi sel sekarang, supaya perubahan orang lain tidak tertimpa diam-diam.\n  if (lama && !(req.ganti === true && req.linkLama === lama)) {\n    return tolak(409, `No ${req.no} sudah punya link`, { perluKonfirmasi: true, linkLama: lama, adaAngka: adaAngka(target.r) });\n  }\n  return jawab(200, { no: req.no, pesan: `Link No ${req.no} tersimpan. Angka diisi bot pada putaran berikutnya` },\n    [{ range: `${tab}!Y${target.n}`, values: [[link]] }]);\n}\n\nreturn proses();\n"
+      },
+      "id": "periksa",
+      "name": "Periksa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ada-data",
+              "leftValue": "={{ $json.data.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "perlu-tulis",
+      "name": "Perlu Tulis",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/14Hdmf2Mbp2E9vFRB28AJVdyCZ0gXoKbQeYwzoeOwO2E/values:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ valueInputOption: 'RAW', data: $json.data }) }}",
+        "options": {}
+      },
+      "id": "tulis-link",
+      "name": "Tulis Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        220
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Periksa').first().json.body) }}",
+        "options": {
+          "responseCode": "={{ $('Periksa').first().json.status }}"
+        }
+      },
+      "id": "jawab",
+      "name": "Jawab",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"pesan\":\"Gagal menulis ke sheet. Coba lagi\"}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "jawab-gagal",
+      "name": "Jawab Gagal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Minta Data": {
+      "main": [
+        [
+          {
+            "node": "Baca Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Sheet": {
+      "main": [
+        [
+          {
+            "node": "Susun Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Minta Simpan": {
+      "main": [
+        [
+          {
+            "node": "Baca Sheet Simpan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Sheet Simpan": {
+      "main": [
+        [
+          {
+            "node": "Periksa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Periksa": {
+      "main": [
+        [
+          {
+            "node": "Perlu Tulis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perlu Tulis": {
+      "main": [
+        [
+          {
+            "node": "Tulis Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Jawab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tulis Link": {
+      "main": [
+        [
+          {
+            "node": "Jawab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Jawab Gagal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "active": false
+}
