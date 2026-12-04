@@ -10,8 +10,8 @@ import { buildPlatforms, toApi } from "./sample.mjs";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "..", "public");
 const PORT = Number(process.env.PORT || 8787);
-const USER = process.env.TRACKER_USER || "zia";
-const PASS = process.env.TRACKER_PASS || "demo";
+const USER = process.env.TRACKER_USER || "kazokuu";
+const PASS = process.env.TRACKER_PASS || "kazoku123";
 
 const MIME = {
   ".html": "text/html; charset=utf-8",

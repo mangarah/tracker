@@ -46,7 +46,7 @@ bash deploy.sh
 npm run mock
 ```
 
-Buka `http://localhost:8787`, login `zia` / `demo`, pilih tab platform.
+Buka `http://localhost:8787`, login `kazokuu` / `kazoku123`, pilih tab platform.
 
 ```bash
 npm test

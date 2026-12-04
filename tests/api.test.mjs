@@ -5,7 +5,7 @@ import { createServer } from "../mock/server.mjs";
 
 let server;
 let base;
-const auth = { Authorization: `Basic ${Buffer.from("zia:demo").toString("base64")}` };
+const auth = { Authorization: `Basic ${Buffer.from("kazokuu:kazoku123").toString("base64")}` };
 
 before(async () => {
   server = createServer();
