@@ -12,6 +12,7 @@ import {
 const $ = (selector, root = document) => root.querySelector(selector);
 const nf = new Intl.NumberFormat("id-ID");
 const dateFmt = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const monthFmt = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 const dateTimeFmt = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" });
 
 const state = {
@@ -37,6 +38,11 @@ function fmtDateTime(value) {
   if (!value) return "–";
   const d = new Date(String(value).replace(" ", "T"));
   return Number.isNaN(d.getTime()) ? String(value) : dateTimeFmt.format(d);
+}
+
+function fmtMonth(key) {
+  const [y, m] = key.split("-").map(Number);
+  return monthFmt.format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -330,10 +336,27 @@ function renderNeed(tab) {
 }
 
 function renderTable(tab) {
+  const monthSelect = $("#filter-bulan");
+  const months = [
+    ...new Set(
+      tab.contents
+        .map((item) => (item.tanggalUpload || "").slice(0, 7))
+        .filter((key) => /^\d{4}-\d{2}$/.test(key))
+    )
+  ].sort().reverse();
+  const previousMonth = monthSelect.value;
+  monthSelect.replaceChildren(
+    new Option("Semua bulan", "all"),
+    ...months.map((key) => new Option(fmtMonth(key), key))
+  );
+  monthSelect.value = months.includes(previousMonth) ? previousMonth : "all";
+
   const filter = $("#filter-status").value;
+  const month = monthSelect.value;
   const rows = tab.contents
     .slice()
     .sort((a, b) => a.no - b.no)
+    .filter((item) => month === "all" || (item.tanggalUpload || "").startsWith(month))
     .filter((item) => {
       if (filter === "linked") return Boolean(item.link);
       if (filter === "unlinked") return !item.link;
@@ -589,6 +612,7 @@ function init() {
   $("#bot-refresh").addEventListener("click", refresh);
   $("#add-btn").addEventListener("click", openContent);
   $("#filter-status").addEventListener("change", () => renderTable(currentTab()));
+  $("#filter-bulan").addEventListener("change", () => renderTable(currentTab()));
   $("#link-no").addEventListener("change", updateLinkExisting);
   $("#link-form").addEventListener("submit", submitLink);
   $("#content-form").addEventListener("submit", submitContent);

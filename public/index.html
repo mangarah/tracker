@@ -88,14 +88,19 @@
       <section data-view="semua" hidden>
         <div class="section-head">
           <h1>Semua konten</h1>
-          <label class="filter">Status
-            <select id="filter-status">
-              <option value="all">Semua</option>
-              <option value="linked">Sudah ada link</option>
-              <option value="unlinked">Belum ada link</option>
-              <option value="error">Bercatatan error</option>
-            </select>
-          </label>
+          <div class="filters">
+            <label class="filter">Bulan
+              <select id="filter-bulan"></select>
+            </label>
+            <label class="filter">Status
+              <select id="filter-status">
+                <option value="all">Semua</option>
+                <option value="linked">Sudah ada link</option>
+                <option value="unlinked">Belum ada link</option>
+                <option value="error">Bercatatan error</option>
+              </select>
+            </label>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
